@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Bora!</title>
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="mapa"></div>
+
+<nav id="lateral" aria-label="Filtrar missões"></nav>
+
+<div id="busca">
+  <span data-icone="busca"></span>
+  <input id="campo-busca" type="search" placeholder="Buscar lugar ou endereço" autocomplete="off" enterkeyhint="search" aria-label="Buscar lugar ou endereço">
+  <button id="limpar-busca" aria-label="Limpar busca" data-icone="fechar" hidden></button>
+</div>
+<div id="resultados" hidden></div>
+
+<div id="controles">
+  <button id="bt-3d" aria-label="Alternar visualização 2D e 3D">2D</button>
+  <button id="bt-gps" aria-label="Ir para onde estou" data-icone="gps"></button>
+  <button id="bt-nova" aria-label="Nova missão" data-icone="mais"></button>
+</div>
+
+<div id="mira" hidden>
+  <div id="mira-pino"></div>
+  <div id="mira-barra">
+    <p>Arraste o mapa até o balão ficar no local</p>
+    <div class="linha">
+      <button class="secundario" id="mira-cancelar">Cancelar</button>
+      <button class="primario" id="mira-ok">Marcar aqui</button>
+    </div>
+  </div>
+</div>
+
+<div id="barra-rota" hidden></div>
+<section id="folha" hidden aria-live="polite"></section>
+<section id="tela" hidden></section>
+<div id="cumprida" hidden><strong>Missão cumprida</strong><span></span></div>
+<div id="novidade" role="status" hidden></div>
+<div id="aviso" role="status" hidden></div>
+
+<script src="lib/maplibre-gl.js"></script>
+<script src="icones.js"></script>
+<script src="mapa.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

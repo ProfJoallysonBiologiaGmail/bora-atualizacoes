@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome">Bora!</string>
+    <color name="noite">#141B2B</color>
+    <style name="Tema" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/noite</item>
+        <item name="android:statusBarColor">@color/noite</item>
+        <item name="android:navigationBarColor">@color/noite</item>
+        <item name="android:colorAccent">#FF3F8E</item>
+    </style>
+</resources>
