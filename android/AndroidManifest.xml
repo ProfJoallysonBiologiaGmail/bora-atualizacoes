@@ -1,12 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.com.boramissoes">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- Android Auto: app de navegação que desenha o próprio mapa -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES"/>
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE"/>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+    </queries>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
-    <application android:label="@string/nome" android:icon="@mipmap/icone" android:theme="@style/Tema" android:allowBackup="true">
+    <application android:label="@string/nome" android:icon="@mipmap/icone" android:theme="@style/Tema" android:allowBackup="true"
+        android:enableOnBackInvokedCallback="false">
         <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
             android:windowSoftInputMode="adjustResize">
@@ -21,5 +32,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
         </receiver>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/carro"/>
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="7"/>
+        <service android:name=".carro.Carro" android:exported="true" android:label="@string/nome" android:icon="@mipmap/icone">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService"/>
+                <category android:name="androidx.car.app.category.NAVIGATION"/>
+            </intent-filter>
+        </service>
+        <service android:name=".carro.Percurso" android:exported="false" android:foregroundServiceType="location"/>
     </application>
 </manifest>

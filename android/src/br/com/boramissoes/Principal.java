@@ -4,39 +4,23 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.*;
-import java.io.ByteArrayInputStream;
+import android.widget.FrameLayout;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.security.cert.CertificateFactory;
-import java.util.HashMap;
-import java.util.Map;
 import org.json.JSONObject;
 
 /** Mostra o app (pasta web/) em tela cheia e liga o GPS, o botão voltar e os links externos. */
 public class Principal extends Activity {
-    // Endereço interno: nunca vai à internet, os arquivos saem de dentro do próprio app.
-    // Precisa ser https para o Android liberar a localização.
-    private static final String CASA = "bora.localhost";
-    private static final String ATUALIZACOES = "https://raw.githubusercontent.com/ProfJoallysonBiologiaGmail/bora-atualizacoes/main/publicado/";
     private static final long INTERVALO = 60 * 60 * 1000;
-    private static final Map<String, String> TIPOS = new HashMap<>();
-    static {
-        TIPOS.put("html", "text/html");
-        TIPOS.put("css", "text/css");
-        TIPOS.put("js", "text/javascript");
-        TIPOS.put("json", "application/json");
-        TIPOS.put("woff2", "font/woff2");
-    }
 
     private static long ultimaQueda;
 
@@ -54,24 +38,20 @@ public class Principal extends Activity {
     @Override
     protected void onCreate(Bundle estado) {
         super.onCreate(estado);
-        atualizador = criarAtualizador();
+        atualizador = Casa.atualizador(this);
         web = new WebView(this);
-        web.setBackgroundColor(0xFF1488C9);
-        setContentView(web);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setGeolocationEnabled(true);
-        s.setSupportMultipleWindows(false);
-        s.setAllowFileAccess(false);
-        s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " BoraMissoes/1.6");
+        setContentView(moldura(web));
+        Casa.configurar(web);
         web.addJavascriptInterface(new Ponte(), "Bora");
         abrirMissao = getIntent().getStringExtra("missao");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                return CASA.equals(r.getUrl().getHost()) ? arquivo(r.getUrl().getPath()) : null;
+                if (!Casa.ENDERECO.equals(r.getUrl().getHost())) return null;
+                String caminho = r.getUrl().getPath();
+                // A versão só troca quando a página inteira é aberta, para nunca misturar arquivos de duas versões.
+                if (caminho.equals("/index.html")) pasta = atualizador == null ? null : atualizador.pasta();
+                return Casa.arquivo(Principal.this, pasta, caminho);
             }
 
             @Override
@@ -91,7 +71,7 @@ public class Principal extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                if (CASA.equals(r.getUrl().getHost())) return false;
+                if (Casa.ENDERECO.equals(r.getUrl().getHost())) return false;
                 if ("https".equals(r.getUrl().getScheme())) abrirFora(r.getUrl());
                 return true;
             }
@@ -109,24 +89,20 @@ public class Principal extends Activity {
                 }
             }
         });
-        web.loadUrl("https://" + CASA + "/index.html");
+        web.loadUrl("https://" + Casa.ENDERECO + "/index.html");
     }
 
-    private Atualizador criarAtualizador() {
-        try (InputStream i = getAssets().open("web/pacote.json")) {
-            byte[] b = new byte[i.available()];
-            int n = i.read(b);
-            int embutido = new JSONObject(new String(b, 0, n, StandardCharsets.UTF_8)).getInt("pacote");
-            @SuppressWarnings("deprecation")
-            PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
-            return new Atualizador(new File(getFilesDir(), "pacotes"), embutido, p.versionCode,
-                    CertificateFactory.getInstance("X.509")
-                            .generateCertificate(new ByteArrayInputStream(p.signatures[0].toByteArray())).getPublicKey(),
-                    ATUALIZACOES);
-        } catch (Exception e) {
-            Log.w("Bora", "atualizador indisponível", e);
-            return null;
-        }
+    /** No Android 15 e mais novos o app ocupa a tela toda: afasta a página das barras e do teclado. */
+    private View moldura(View dentro) {
+        FrameLayout f = new FrameLayout(this);
+        f.setBackgroundColor(getColor(R.color.noite));
+        f.addView(dentro);
+        if (Build.VERSION.SDK_INT >= 35) f.setOnApplyWindowInsetsListener((v, i) -> {
+            Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(b.left, b.top, b.right, b.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        return f;
     }
 
     private void procurarAtualizacao() {
@@ -137,6 +113,8 @@ public class Principal extends Activity {
             try {
                 JSONObject r = atualizador.conferir();
                 conferidoEm = agora;
+                // Quem instalou pela Play Store recebe os instaladores por ela.
+                if (Casa.veioDaPlay(this)) r.remove("apk");
                 Log.i("Bora", "atualização: " + r);
                 if (r.getBoolean("novo") || r.has("apk")) {
                     runOnUiThread(() -> web.evaluateJavascript("window.versaoNova&&versaoNova(" + r + ")", null));
@@ -165,21 +143,6 @@ public class Principal extends Activity {
                 web.reload();
             }
         });
-    }
-
-    private WebResourceResponse arquivo(String caminho) {
-        // A versão só troca quando a página inteira é aberta, para nunca misturar arquivos de duas versões.
-        if (caminho.equals("/index.html")) pasta = atualizador == null ? null : atualizador.pasta();
-        File origem = pasta;
-        Map<String, String> semCopia = new HashMap<>();
-        semCopia.put("Cache-Control", "no-store");
-        try {
-            InputStream dados = origem != null ? new FileInputStream(new File(origem, caminho)) : getAssets().open("web" + caminho);
-            String tipo = TIPOS.get(caminho.substring(caminho.lastIndexOf('.') + 1));
-            return new WebResourceResponse(tipo, "font/woff2".equals(tipo) ? null : "utf-8", 200, "OK", semCopia, dados);
-        } catch (IOException e) {
-            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", semCopia, null);
-        }
     }
 
     private void abrirFora(Uri endereco) {
@@ -221,8 +184,7 @@ public class Principal extends Activity {
     }
 
     private boolean temGps() {
-        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        return Casa.temGps(this);
     }
 
     @Override

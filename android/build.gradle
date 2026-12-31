@@ -1,0 +1,67 @@
+plugins { id 'com.android.application' version '8.13.2' }
+
+android {
+    namespace 'br.com.boramissoes'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'br.com.boramissoes'
+        minSdk 26
+        targetSdk 36
+        versionCode((System.getenv('VERSAO') ?: '1') as int)
+        versionName System.getenv('NOME_VERSAO') ?: 'teste'
+    }
+    signingConfigs {
+        if (System.getenv('CHAVE')) {
+            entrega {
+                storeFile file(System.getenv('CHAVE'))
+                storeType 'pkcs12'
+                storePassword System.getenv('SENHA')
+                keyPassword System.getenv('SENHA')
+                keyAlias System.getenv('APELIDO')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('CHAVE')) signingConfig signingConfigs.entrega
+        }
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = [layout.buildDirectory.dir('paginas')]
+        }
+        test.java.srcDirs = ['testes']
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    dependenciesInfo { includeInApk false }
+    lint { checkReleaseBuilds false }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all { if (System.getenv('ESPELHO')) systemProperty 'robolectric.dependency.repo.url', System.getenv('ESPELHO') }
+        }
+    }
+}
+
+// A pasta web/ entra no app como assets/web.
+def paginas = tasks.register('paginas', Copy) {
+    from '../web'
+    into layout.buildDirectory.dir('paginas/web')
+}
+tasks.named('preBuild') { dependsOn paginas }
+
+dependencies {
+    implementation 'androidx.car.app:app:1.7.0'
+    runtimeOnly 'androidx.car.app:app-projected:1.7.0'
+    testImplementation 'androidx.car.app:app-testing:1.7.0'
+    testImplementation 'org.robolectric:robolectric:4.16'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'androidx.test:core:1.6.1'
+}
