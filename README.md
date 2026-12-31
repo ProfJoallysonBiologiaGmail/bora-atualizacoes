@@ -1,7 +1,7 @@
 # Bora!
 App Android de missões no mapa. `web/` é o app (sem framework); `android/` é a casca (WebView) e o `montar.sh`.
 
-- Mapa: OpenFreeMap + MapLibre, cores em `web/mapa.js`. Busca: Photon (digitando) e Nominatim (ao confirmar). Rotas: routing.openstreetmap.de, no máximo 1 pedido por segundo.
+- Mapa: OpenFreeMap + MapLibre, cores em `web/mapa.js`. Busca (`web/busca.js`): comércios da Overture Maps em `publicado/lugares/` (gerados por `ferramentas/lugares.py`; cobre a Paraíba e vizinhança), mais ruas pelo Photon (digitando) e Nominatim (ao confirmar). Rotas: routing.openstreetmap.de, no máximo 1 pedido por segundo.
 - Dados: `localStorage` do aparelho. Não há servidor nem conta.
 - Instalador: `CHAVE=… SENHA=… VERSAO=2 NOME_VERSAO=1.1 android/montar.sh saida.apk`. Aumente `VERSAO` a cada entrega e use sempre a mesma chave, senão o Android recusa a atualização.
 - Publicar: suba o número em `web/pacote.json` e rode `CHAVE=… SENHA=… VERSAO_APK=2 APP_MINIMO=2 ferramentas/publicar.sh publicado`. O app confere ao abrir (no máximo uma vez por hora), aceita só pacote assinado com a chave do APK e volta à versão embutida se o pacote não abrir. Se `android/` mudar, gere também `publicado/bora.apk` e suba `VERSAO_APK`.

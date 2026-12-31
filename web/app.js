@@ -93,32 +93,8 @@ $('#bt-gps').onclick=()=>{if(eu)mapa.flyTo({center:eu,zoom:Math.max(15.5,mapa.ge
 const rotulo3d=()=>$('#bt-3d').textContent=mapa.getPitch()>5?'2D':'3D';
 $('#bt-3d').onclick=()=>mapa.easeTo({pitch:mapa.getPitch()>5?0:50,bearing:0});mapa.on('pitchend',rotulo3d);rotulo3d();
 
-/* ---------- busca ---------- */
-let relogioBusca,pedidoBusca=0,nomeBuscado=null;
-const campo=$('#campo-busca');
-campo.oninput=()=>{clearTimeout(relogioBusca);$('#limpar-busca').hidden=!campo.value;const q=campo.value.trim();
-  if(q.length<3){pedidoBusca++;$('#resultados').hidden=true;return}relogioBusca=setTimeout(()=>buscar(q),500)};
-campo.onkeydown=e=>{if(e.key==='Enter'){clearTimeout(relogioBusca);const q=campo.value.trim();if(q.length>2)buscar(q,true);campo.blur()}};
-$('#limpar-busca').onclick=()=>{campo.value='';campo.oninput()};
-const enderecoCurto=(...p)=>[...new Set(p.filter(Boolean))].join(' · ');
-// Enquanto a pessoa digita: Photon. Ao confirmar a busca: Nominatim, que não permite sugestões a cada letra.
-async function sugestoes(q,c){const j=await buscarJson(`https://photon.komoot.io/api/?limit=8&lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}&q=${encodeURIComponent(q)}`,5000);
-  return j.features.map(f=>{const p=f.properties,rua=[p.street,p.housenumber].filter(Boolean).join(', '),nome=p.name||rua||p.city||q;
-    return {nome,sub:enderecoCurto(nome===rua?'':rua,p.district,p.city||p.county,p.state),lugar:f.geometry.coordinates}})}
-async function buscaCompleta(q,c){const area=[c.lng-.6,c.lat+.6,c.lng+.6,c.lat-.6].map(n=>n.toFixed(2)).join(',');
-  const j=await buscarJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=br&accept-language=pt-BR&viewbox=${area}&q=${encodeURIComponent(q)}`);
-  return j.map(r=>{const a=r.address||{},rua=[a.road,a.house_number].filter(Boolean).join(', '),nome=r.name||rua||r.display_name.split(',')[0];
-    return {nome,sub:enderecoCurto(nome===rua?'':rua,a.suburb,a.city||a.town||a.village||a.municipality,a.state),lugar:[+r.lon,+r.lat]}})}
-async function buscar(q,completa){const n=++pedidoBusca,r=$('#resultados');r.hidden=false;r.replaceChildren(el('p',{},'Buscando…'));
-  const outra=()=>el('button',{onclick:()=>{campo.blur();buscar(q,true)}},`Procurar “${q}”`,el('small',{},'Busca completa'));
-  try{const l=await (completa?buscaCompleta:sugestoes)(q,mapa.getCenter());if(n!==pedidoBusca)return;
-    const itens=l.map(x=>el('button',{onclick:()=>{r.hidden=true;campo.blur();campo.value='';$('#limpar-busca').hidden=true;mirar(x.lugar,x.nome)}},x.nome,el('small',{},x.sub)));
-    if(!completa)itens.push(outra());
-    r.replaceChildren(...(itens.length?itens:[el('p',{},'Não achei esse lugar. Toque no + e marque o ponto direto no mapa.')]));
-  }catch{if(n===pedidoBusca)r.replaceChildren(completa?el('p',{},'A busca não respondeu. Confira a internet ou marque o ponto direto no mapa.'):outra())}}
-
 /* ---------- marcar o local com a mira ---------- */
-let mirando=false,rascunho=null;
+let mirando=false,rascunho=null,nomeBuscado=null;
 function mirar(centro,nome,base){fecharFolha();fecharTela();mirando=true;rascunho=base||null;nomeBuscado=nome?{nome,centro}:null;
   $('#mira').hidden=false;$('#controles').hidden=true;$('#lateral').hidden=true;$('#barra-rota').hidden=true;$('#busca').hidden=false;
   if(centro)mapa.jumpTo({center:centro,zoom:Math.max(16.5,mapa.getZoom()),pitch:0});else mapa.easeTo({pitch:0,duration:300})}
@@ -170,7 +146,7 @@ function abrirDiario(){fecharFolha();const ordem=(a,b)=>((a.data||'9')+(a.hora||
   const cartao=m=>{const n=m.itens.length,ok=m.itens.filter(i=>i.ok).length;
     return el('button.cartao'+(m.feita?'.feita':''),{onclick:()=>{fecharTela();filtro=null;desenharLateral();abrirMissao(m.id)}},el('span.selo',{},icone(m.feita?'certo':m.tipo)),
       el('div',{},el('b',{},m.titulo),el('small',{},[m.feita?'':quando(m),m.local,n?`${ok} de ${n} ${n>1?"itens":"item"}`:'',eu&&!m.feita?distancia(metros(eu,m.lugar)):''].filter(Boolean).join(' · '))))};
-  abrirTela('Registro de missões',...(missoes.length?grupos.filter(g=>g[1].length).flatMap(([t,l])=>[el('h3',{},t),...l.map(cartao)]):[el('p.vazio',{},'Nenhuma missão ainda. Toque no + do mapa para marcar a primeira.')]),versao&&el('p.versao',{},'Bora! '+versao)||'')}
+  abrirTela('Registro de missões',...(missoes.length?grupos.filter(g=>g[1].length).flatMap(([t,l])=>[el('h3',{},t),...l.map(cartao)]):[el('p.vazio',{},'Nenhuma missão ainda. Toque no + do mapa para marcar a primeira.')]),versao&&el('p.versao',{},'Bora! '+versao+' · Lugares: Overture Maps e OpenStreetMap')||'')}
 
 function fecharFolha(){if($('#folha').hidden)return;$('#folha').hidden=true;$('#controles').hidden=mirando;escolhida=null;desenharPinos()}
 function abrirMissao(id,mover=true){const m=missoes.find(x=>x.id===id);if(!m)return;escolhida=id;desenharPinos();pintarFolha(m);

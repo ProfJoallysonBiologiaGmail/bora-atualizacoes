@@ -123,3 +123,6 @@ form .primario{width:100%;margin:22px 0 10px}
 #novidade p{flex:1;min-width:0}
 #novidade .primario{min-height:44px}
 #novidade .fechar{padding:10px 8px}
+#resultados .achado{display:flex;align-items:center;gap:14px}
+.achado>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.longe{flex:none;display:flex;flex-direction:column;align-items:center;width:58px;color:var(--fraco);font-size:14px;white-space:nowrap}

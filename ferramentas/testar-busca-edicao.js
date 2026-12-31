@@ -5,7 +5,7 @@ const srv=http.createServer((q,r)=>{const f=path.join(raiz,path.normalize(q.url.
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],proxy:{server:process.env.HTTPS_PROXY,bypass:'localhost'}});
  const c=await b.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true,locale:'pt-BR'});const p=await c.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>console.log('ERRO',e.message));
  await p.goto('http://localhost:8124/index.html');await p.waitForTimeout(1500);
- await p.locator('#campo-busca').fill('supermercado guarabira');await p.waitForTimeout(6000);console.log('sugestoes:',(await p.locator('#resultados').innerText()).replace(/\n+/g,' | '));await p.locator('#campo-busca').press('Enter');await p.locator('#resultados button',{hasText:'Manoel'}).first().click();
+ await p.locator('#campo-busca').fill('supermercado guarabira');await p.waitForTimeout(3000);console.log('sugestoes:',(await p.locator('#resultados').innerText()).replace(/\n+/g,' | '));await p.locator('#campo-busca').press('Enter');await p.locator('#resultados button',{hasText:'Manoel'}).first().click();
  await p.locator('#mira-ok').click();console.log('local preenchido:',await p.locator('#f-local').inputValue());
  await p.locator('#f-titulo').fill('Feira');await p.locator('#f-data').fill('2020-01-02');await p.getByRole('button',{name:'Ajustar o ponto no mapa'}).click();await p.locator('#mira-cancelar').click();
  console.log('rascunho mantido:',await p.locator('#f-titulo').inputValue());await p.getByRole('button',{name:'Salvar missão'}).click();
