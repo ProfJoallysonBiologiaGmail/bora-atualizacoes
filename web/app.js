@@ -135,7 +135,7 @@ function abrirFormulario(base){fecharFolha();const m={titulo:'',tipo:'compras',l
     el('button.discreto',{type:'button',onclick:()=>{ler();mirar(m.lugar,null,m)}},icone('mapa'),'Ajustar o ponto no mapa'),
     el('label',{htmlFor:'f-data'},'Dia e hora (opcional)'),el('div.linha',{},data,hora),semData,
     rotItens,lista,novo,el('label',{htmlFor:'f-nota'},'Anotação'),nota,
-    el('button.primario',{type:'submit'},'Salvar missão'),m.id&&botaoApagar(m.id));
+    m.id&&botaoApagar(m.id),el('div.salvar',{},el('button.primario',{type:'submit'},'Salvar missão')));
   abrirTela(m.id?'Editar missão':'Nova missão',form);
   if(!m.id&&!m.local)nomeDoPonto(m.lugar).then(n=>{if(!n||!form.isConnected||local.value)return;local.value=n;if(!titulo.value)titulo.value=n}).catch(()=>{})}
 function botaoApagar(id){let certeza=false;const b=el('button.discreto',{type:'button',onclick:()=>{

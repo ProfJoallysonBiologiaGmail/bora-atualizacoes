@@ -95,7 +95,7 @@ textarea.campo{resize:none}
 .modos .google{flex:1;display:flex;gap:6px;align-items:center;justify-content:center;font-weight:400}
 .modos .google svg{width:20px;height:20px}
 
-#tela{position:absolute;inset:0;overflow:auto;background:var(--noite);padding:16px;z-index:9}
+#tela{scroll-padding-bottom:100px;position:absolute;inset:0;overflow:auto;background:var(--noite);padding:16px;z-index:9}
 #tela h3{margin:24px 0 4px;font:600 22px/1.2 Barlow,sans-serif;text-transform:uppercase}
 .cartao{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--linha)}
 .cartao .selo{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:3px;background:var(--rosa);color:#16060d}
@@ -108,7 +108,10 @@ form label{display:block;margin:16px 0 6px;font-weight:400}
 .tipos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .tipos button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;border-radius:3px;background:var(--noite2);font-size:14px}
 .tipos button.ativo{background:var(--rosa);color:#16060d}
-form .primario{width:100%;margin:22px 0 10px}
+/* Salvar fica preso embaixo, por cima do conteúdo que rola (e acima do teclado, que encolhe a tela). */
+form{margin-bottom:-16px}
+.salvar{position:sticky;bottom:-16px;margin:22px -16px 0;padding:12px 16px;background:var(--noite);border-top:1px solid var(--linha);z-index:1}
+.salvar .primario{width:100%}
 
 #cumprida{position:absolute;left:0;right:0;top:36%;padding:20px 16px;text-align:center;background:rgba(20,27,43,.93);z-index:12;animation:surge 3s both;pointer-events:none}
 #cumprida strong{display:block;font:700 48px/1 Barlow,sans-serif;color:var(--ouro);text-transform:uppercase}
