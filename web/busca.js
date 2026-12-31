@@ -54,6 +54,12 @@ async function buscaCompleta(q,[x,y]){const area=[x-.6,y+.6,x+.6,y-.6].map(n=>n.
   return j.map(r=>{const a=r.address||{},rua=[a.road,a.house_number].filter(Boolean).join(', ');
     return lugarOsm(r.name||rua||r.display_name.split(',')[0],rua,a.suburb,a.city||a.town||a.village||a.municipality,a.state,[+r.lon,+r.lat])})}
 
+// Nome para um ponto marcado à mão: o comércio a até 30 m ou, sem nenhum, a rua.
+async function nomeDoPonto(l){const perto=(await lugaresPerto(l,.01).catch(()=>[])).map(x=>[metros(l,x.lugar)+(x.duvida?15:0),x.nome]).filter(x=>x[0]<30).sort((a,b)=>a[0]-b[0]);
+  if(perto.length)return perto[0][1];
+  const j=await buscarJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=pt-BR&lat=${l[1].toFixed(5)}&lon=${l[0].toFixed(5)}`);
+  return j.address?.road||''}
+
 /* ---------- caixa de busca ---------- */
 let relogioBusca,pedidoBusca=0;
 const campo=$('#campo-busca');

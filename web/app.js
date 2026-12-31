@@ -101,15 +101,23 @@ function mirar(centro,nome,base){fecharFolha();fecharTela();mirando=true;rascunh
 function sairMira(){mirando=false;$('#mira').hidden=true;$('#controles').hidden=false;$('#lateral').hidden=false;pintarRota()}
 $('#bt-nova').onclick=()=>mirar();
 $('#mira-cancelar').onclick=()=>{const r=rascunho;sairMira();if(r)abrirFormulario(r)};
-$('#mira-ok').onclick=()=>{const c=mapa.getCenter(),lugar=[c.lng,c.lat],r=rascunho||{};
-  const perto=nomeBuscado&&metros(nomeBuscado.centro,lugar)<150;sairMira();abrirFormulario({...r,lugar,local:perto?nomeBuscado.nome:(r.local||'')})};
+$('#mira-ok').onclick=()=>{const c=mapa.getCenter(),lugar=[c.lng,c.lat],r=rascunho||{},achado=nomeBuscado&&metros(nomeBuscado.centro,lugar)<150?nomeBuscado.nome:'';
+  // Ao mudar o ponto de uma missão ainda não salva, o nome sugerido antes não vale mais.
+  const mudou=!r.id&&r.lugar&&(achado||metros(r.lugar,lugar)>30),sugerido=mudou&&r.titulo===r.local;
+  sairMira();abrirFormulario({...r,lugar,local:achado||(mudou?'':r.local||''),titulo:sugerido?'':r.titulo||''})};
+// Próxima hora cheia: 7h36 vira 8h; depois das 23h, passa para o dia seguinte.
+function proximaHora(){const d=new Date();d.setHours(d.getHours()+1,0,0,0);return {data:dia(d),hora:String(d.getHours()).padStart(2,'0')+':00'}}
 
 /* ---------- formulário ---------- */
 
-function abrirFormulario(base){fecharFolha();const m={titulo:'',tipo:'compras',local:'',data:'',hora:'',nota:'',itens:[],...structuredClone(base)};
+function abrirFormulario(base){fecharFolha();const m={titulo:'',tipo:'compras',local:'',...proximaHora(),nota:'',itens:[],...structuredClone(base)};if(!m.id&&!m.titulo)m.titulo=m.local;
   const titulo=el('input.campo',{id:'f-titulo',value:m.titulo,maxLength:80,placeholder:'Ex.: Fazer a feira do mês',autocomplete:'off'});
   const local=el('input.campo',{id:'f-local',value:m.local,maxLength:80,placeholder:'Ex.: Supermercado',autocomplete:'off'});
   const data=el('input.campo',{id:'f-data',type:'date',value:m.data}),hora=el('input.campo',{id:'f-hora',type:'time',value:m.hora});
+  const semData=el('button.discreto',{type:'button',onclick:()=>{data.value=hora.value='';semData.hidden=true}},icone('fechar'),'Deixar sem data e hora');
+  const verData=()=>semData.hidden=!data.value&&!hora.value;data.oninput=hora.oninput=verData;verData();
+  // Tocar no nome sugerido seleciona tudo, para trocar digitando por cima.
+  titulo.onfocus=()=>{if(titulo.value&&titulo.value===local.value)titulo.select()};
   const nota=el('textarea.campo',{id:'f-nota',rows:2,value:m.nota,maxLength:500});
   const rotItens=el('label',{htmlFor:'f-item'}),tipos=el('div.tipos'),lista=el('ul.itens');
   const pintarTipos=()=>{tipos.replaceChildren(...Object.entries(TIPOS).map(([t,n])=>el('button'+(m.tipo===t?'.ativo':''),{type:'button','aria-pressed':String(m.tipo===t),onclick:()=>{m.tipo=t;pintarTipos()}},icone(t),n)));
@@ -125,10 +133,11 @@ function abrirFormulario(base){fecharFolha();const m={titulo:'',tipo:'compras',l
     el('label',{htmlFor:'f-titulo'},'Nome da missão'),titulo,el('label',{},'Ícone'),tipos,
     el('label',{htmlFor:'f-local'},'Nome do local'),local,
     el('button.discreto',{type:'button',onclick:()=>{ler();mirar(m.lugar,null,m)}},icone('mapa'),'Ajustar o ponto no mapa'),
-    el('label',{htmlFor:'f-data'},'Dia e hora, se tiver'),el('div.linha',{},data,hora),
+    el('label',{htmlFor:'f-data'},'Dia e hora (opcional)'),el('div.linha',{},data,hora),semData,
     rotItens,lista,novo,el('label',{htmlFor:'f-nota'},'Anotação'),nota,
     el('button.primario',{type:'submit'},'Salvar missão'),m.id&&botaoApagar(m.id));
-  abrirTela(m.id?'Editar missão':'Nova missão',form)}
+  abrirTela(m.id?'Editar missão':'Nova missão',form);
+  if(!m.id&&!m.local)nomeDoPonto(m.lugar).then(n=>{if(!n||!form.isConnected||local.value)return;local.value=n;if(!titulo.value)titulo.value=n}).catch(()=>{})}
 function botaoApagar(id){let certeza=false;const b=el('button.discreto',{type:'button',onclick:()=>{
     if(!certeza){certeza=true;b.classList.add('confirma');b.lastChild.textContent='Toque de novo para apagar de vez';return}
     if(rota?.id===id)encerrarRota();missoes=missoes.filter(x=>x.id!==id);fecharTela();salvar();aviso('Missão apagada.')}},icone('lixo'),el('span',{},'Apagar missão'));return b}
@@ -138,14 +147,14 @@ function linhaNovoItem(id,aoGuardar){const c=el('input.campo',{id,maxLength:120,
   const l=el('div.novo-item',{},c,el('button',{type:'button',rotulo:'Adicionar item à lista',onclick:()=>{guardar();c.focus()}},icone('mais')));l.guardar=guardar;return l}
 
 /* ---------- telas ---------- */
-function abrirTela(titulo,...conteudo){const t=$('#tela');t.replaceChildren(el('div.topo',{},el('div',{},el('h2',{},titulo)),el('button.fechar',{rotulo:'Fechar',onclick:fecharTela},icone('fechar'))),...conteudo);t.hidden=false;t.scrollTop=0}
+function abrirTela(titulo,...conteudo){const t=$('#tela');$('#aviso').hidden=true;t.replaceChildren(el('div.topo',{},el('div',{},el('h2',{},titulo)),el('button.fechar',{rotulo:'Fechar',onclick:fecharTela},icone('fechar'))),...conteudo);t.hidden=false;t.scrollTop=0}
 function fecharTela(){$('#tela').hidden=true;$('#tela').replaceChildren()}
 function abrirDiario(){fecharFolha();const ordem=(a,b)=>((a.data||'9')+(a.hora||'99')).localeCompare((b.data||'9')+(b.hora||'99'));
   const abertas=missoes.filter(m=>!m.feita).sort(ordem),feitas=missoes.filter(m=>m.feita).sort((a,b)=>(b.feitaEm||0)-(a.feitaEm||0));
   const grupos=[['Para hoje',abertas.filter(m=>m.data&&m.data<=dia())],['Próximas',abertas.filter(m=>m.data>dia())],['Sem data',abertas.filter(m=>!m.data)],['Cumpridas',feitas]];
   const cartao=m=>{const n=m.itens.length,ok=m.itens.filter(i=>i.ok).length;
     return el('button.cartao'+(m.feita?'.feita':''),{onclick:()=>{fecharTela();filtro=null;desenharLateral();abrirMissao(m.id)}},el('span.selo',{},icone(m.feita?'certo':m.tipo)),
-      el('div',{},el('b',{},m.titulo),el('small',{},[m.feita?'':quando(m),m.local,n?`${ok} de ${n} ${n>1?"itens":"item"}`:'',eu&&!m.feita?distancia(metros(eu,m.lugar)):''].filter(Boolean).join(' · '))))};
+      el('div',{},el('b',{},m.titulo),el('small',{},[m.feita?'':quando(m),m.local===m.titulo?'':m.local,n?`${ok} de ${n} ${n>1?"itens":"item"}`:'',eu&&!m.feita?distancia(metros(eu,m.lugar)):''].filter(Boolean).join(' · '))))};
   abrirTela('Registro de missões',...(missoes.length?grupos.filter(g=>g[1].length).flatMap(([t,l])=>[el('h3',{},t),...l.map(cartao)]):[el('p.vazio',{},'Nenhuma missão ainda. Toque no + do mapa para marcar a primeira.')]),versao&&el('p.versao',{},'Bora! '+versao+' · Lugares: Overture Maps e OpenStreetMap')||'')}
 
 function fecharFolha(){if($('#folha').hidden)return;$('#folha').hidden=true;$('#controles').hidden=mirando;escolhida=null;desenharPinos()}
@@ -155,7 +164,7 @@ function pintarFolha(m){const f=$('#folha'),rolagem=f.scrollTop,todos=m.itens.le
   const itens=el('ul.itens',{},m.itens.map(it=>el('li'+(it.ok?'.ok':''),{},el('button.marca',{role:'checkbox','aria-checked':String(it.ok),onclick:()=>{it.ok=!it.ok;salvar();pintarFolha(m)}},el('span.caixa',{},it.ok&&icone('certo')),el('span.txt',{},it.t)))));
   const novo=linhaNovoItem('novo-item',t=>{m.itens.push({t,ok:false});salvar();pintarFolha(m);$('#novo-item').focus();f.scrollTop=1e6});
   f.replaceChildren(el('div.topo',{},el('span.selo',{},icone(m.tipo)),
-      el('div',{},el('h2',{},m.titulo),m.local&&el('p',{},m.local),m.data&&el('p.quando',{},quando(m))),
+      el('div',{},el('h2',{},m.titulo),m.local&&m.local!==m.titulo&&el('p',{},m.local),m.data&&el('p.quando',{},quando(m))),
       el('button.fechar',{rotulo:'Editar missão',onclick:()=>abrirFormulario(m)},icone('editar')),el('button.fechar',{rotulo:'Fechar',onclick:fecharFolha},icone('fechar'))),
     m.nota&&el('p.nota',{},m.nota)||'',itens,m.feita?'':novo,
     el('div.acoes',{},m.feita?el('button.secundario',{onclick:()=>{m.feita=false;salvar();pintarFolha(m)}},'Reabrir missão'):
@@ -186,7 +195,7 @@ function encerrarRota(){rota=null;pedidoRota++;mostrarLinha();pintarRota()}
 function pintarRota(){const b=$('#barra-rota');b.hidden=!rota||mirando;$('#busca').hidden=!!rota&&!mirando;$('#lateral').hidden=!!rota||mirando;if(!rota)return;
   const m=missoes.find(x=>x.id===rota.id);
   b.replaceChildren(el('div.resumo',{},el('div',{},el('b',{},rota.carregando?'Traçando rota…':rota.falhou?'Rota indisponível':`${duracao(rota.seg)} · ${distancia(rota.km)}`),
-      el('small',{},rota.falhou?'Tente de novo ou use o Google Maps':m.titulo+(m.local?' · '+m.local:''))),el('button.fechar',{rotulo:'Encerrar rota',onclick:encerrarRota},icone('fechar'))),
+      el('small',{},rota.falhou?'Tente de novo ou use o Google Maps':m.titulo+(m.local&&m.local!==m.titulo?' · '+m.local:''))),el('button.fechar',{rotulo:'Encerrar rota',onclick:encerrarRota},icone('fechar'))),
     el('div.modos',{},...Object.entries(MODOS).map(([k,v])=>el('button'+(k===modo?'.ativo':''),{rotulo:v[2],onclick:()=>{modo=k;localStorage.setItem('modo',k);tracarRota(m.id)}},icone(k))),
       el('button.google',{onclick:()=>window.open(`https://www.google.com/maps/dir/?api=1&destination=${m.lugar[1]},${m.lugar[0]}&travelmode=${MODO_GOOGLE[modo]}`,'_blank')},icone('abrir'),'Google Maps')))}
 

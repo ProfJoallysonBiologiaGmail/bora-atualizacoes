@@ -1,0 +1,22 @@
+// Nova missão já preenchida: nome do lugar, hoje e próxima hora cheia. Uso: node ferramentas/testar-nova-missao.js [captura.png]
+const {chromium}=require('playwright-core'),http=require('http'),fs=require('fs'),path=require('path');
+const raiz=path.join(__dirname,'../web'),lugares=path.join(__dirname,'../publicado/lugares');const tipos={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json',woff2:'font/woff2'};
+const srv=http.createServer((q,r)=>{const f=path.join(raiz,path.normalize(q.url.split('?')[0]));fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':tipos[f.split('.').pop()]||'text/plain'});r.end(d)})}).listen(8127);
+const ok=(b,n)=>{console.log((b?'ok ':'FALHOU ')+n);if(!b)process.exitCode=1};
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],proxy:process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY,bypass:'localhost'}:undefined});
+ const c=await b.newContext({viewport:{width:412,height:860},deviceScaleFactor:2,isMobile:true,hasTouch:true,locale:'pt-BR',timezoneId:'America/Fortaleza',geolocation:{longitude:-35.4915,latitude:-6.8508},permissions:['geolocation']});
+ const p=await c.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>ok(false,'erro na página: '+e.message));
+ await c.route('**/publicado/lugares/**',r=>{const f=path.join(lugares,path.basename(new URL(r.request().url()).pathname));r.fulfill({path:f,contentType:'text/plain',headers:{'access-control-allow-origin':'*'}})});
+ await p.clock.install({time:new Date('2026-12-31T07:36:00-03:00')});await p.goto('http://localhost:8127/index.html');await p.waitForFunction(()=>eu);
+ const v=i=>p.locator('#f-'+i).inputValue();
+ await p.locator('#campo-busca').fill('Master Carnes');await p.locator('.achado').first().click();await p.locator('#mira-ok').click();
+ ok(await v('titulo')==='Master Carnes','nome da missão é o lugar buscado');ok(await v('data')==='2026-12-31'&&await v('hora')==='08:00','7h36 vira hoje às 8h');
+ if(process.argv[2])await p.screenshot({path:process.argv[2]});
+ await p.getByRole('button',{name:'Deixar sem data e hora'}).click();await p.getByRole('button',{name:'Salvar missão'}).click();
+ ok(await p.evaluate(()=>missoes[0].data===''&&missoes[0].hora===''),'dá para salvar sem data');ok((await p.locator('#folha').innerText()).match(/master carnes/gi).length===1,'nome não aparece repetido no cartão');
+ await p.getByRole('button',{name:'Editar missão'}).click();ok(await v('data')==='','editar não põe data de volta');await p.getByRole('button',{name:'Fechar'}).first().click();
+ await p.evaluate(()=>abrirFormulario({lugar:[-35.49284,-6.85107]}));await p.waitForFunction(()=>$('#f-titulo').value);ok(await v('titulo')==='Master Carnes','ponto marcado à mão pega o comércio dali');
+ await p.locator('#f-titulo').fill('Comprar carne');await p.getByRole('button',{name:'Ajustar o ponto no mapa'}).click();await p.evaluate(()=>mapa.jumpTo({center:[-35.52,-6.88]}));await p.locator('#mira-ok').click();ok(await v('titulo')==='Comprar carne','nome escrito pela pessoa não muda ao mover o ponto');
+ await p.clock.setFixedTime(new Date('2026-12-31T23:20:00-03:00'));ok(JSON.stringify(await p.evaluate(()=>proximaHora()))==='{"data":"2027-01-01","hora":"00:00"}','23h20 vira meia-noite do dia seguinte');
+ console.log('rua (Nominatim):',await p.evaluate(()=>nomeDoPonto([-35.4943,-6.8455]).catch(e=>'falha '+e)));
+ await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});
