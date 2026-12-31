@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.webkit.*;
@@ -42,6 +43,9 @@ public class Principal extends Activity {
     private WebView web;
     private GeolocationPermissions.Callback pedidoGps;
     private String origemGps;
+    private boolean pedindo;
+    private boolean pediuAvisos;
+    private String abrirMissao;
     private Atualizador atualizador;
     private volatile File pasta;
     private long conferidoEm;
@@ -61,7 +65,9 @@ public class Principal extends Activity {
         s.setSupportMultipleWindows(false);
         s.setAllowFileAccess(false);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " BoraMissoes/1.5");
+        s.setUserAgentString(s.getUserAgentString() + " BoraMissoes/1.6");
+        web.addJavascriptInterface(new Ponte(), "Bora");
+        abrirMissao = getIntent().getStringExtra("missao");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -98,6 +104,7 @@ public class Principal extends Activity {
                 } else {
                     origemGps = origem;
                     pedidoGps = resposta;
+                    pedindo = true;
                     requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
                 }
             }
@@ -147,6 +154,7 @@ public class Principal extends Activity {
         web.evaluateJavascript("typeof window.voltar", r -> {
             File ruim = pasta;
             if ("\"function\"".equals(r)) {
+                mostrarMissao();
                 procurarAtualizacao();
             } else if (ruim != null) {
                 try {
@@ -182,6 +190,36 @@ public class Principal extends Activity {
         }
     }
 
+    /** O que a página pode pedir ao Android. Só a página do próprio app abre aqui dentro. */
+    private class Ponte {
+        @JavascriptInterface
+        public void missoes(String lista) {
+            Avisos.guardar(getApplicationContext(), lista);
+            runOnUiThread(Principal.this::pedirAvisos);
+        }
+    }
+
+    // O Android mostra um pedido de permissão por vez: se o da localização estiver aberto, este espera.
+    private void pedirAvisos() {
+        if (Build.VERSION.SDK_INT < 33 || pedindo || pediuAvisos || !Avisos.haMissoes(this)
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        pedindo = pediuAvisos = true;
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        abrirMissao = i.getStringExtra("missao");
+        mostrarMissao();
+    }
+
+    private void mostrarMissao() {
+        if (abrirMissao == null) return;
+        web.evaluateJavascript("window.abrirPeloAviso&&abrirPeloAviso(" + JSONObject.quote(abrirMissao) + ")", null);
+        abrirMissao = null;
+    }
+
     private boolean temGps() {
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -193,6 +231,9 @@ public class Principal extends Activity {
             pedidoGps.invoke(origemGps, temGps(), false);
             pedidoGps = null;
         }
+        pedindo = false;
+        if (codigo == 2) Avisos.mostrar(this);
+        else pedirAvisos();
     }
 
     @Override

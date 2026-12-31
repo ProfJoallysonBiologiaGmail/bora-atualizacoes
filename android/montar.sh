@@ -5,11 +5,11 @@ set -euo pipefail
 saida=$(realpath -m "$1"); cd "$(dirname "$0")"
 bt=$ANDROID_HOME/build-tools/34.0.0; jar=$ANDROID_HOME/platforms/android-34/android.jar
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-mkdir -p "$t/assets" "$t/classes" "$t/dex" "$(dirname "$saida")"; cp -r ../web "$t/assets/web"
+mkdir -p "$t/gen" "$t/assets" "$t/classes" "$t/dex" "$(dirname "$saida")"; cp -r ../web "$t/assets/web"
 "$bt/aapt2" compile --dir res -o "$t/res.zip"
 "$bt/aapt2" link -o "$t/base.apk" -I "$jar" --manifest AndroidManifest.xml -A "$t/assets" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code "$VERSAO" --version-name "$NOME_VERSAO" "$t/res.zip"
-javac -nowarn -parameters --release 11 -cp "$jar" -d "$t/classes" $(find src -name '*.java')
+  --java "$t/gen" --min-sdk-version 26 --target-sdk-version 34 --version-code "$VERSAO" --version-name "$NOME_VERSAO" "$t/res.zip"
+javac -nowarn -parameters --release 11 -cp "$jar" -d "$t/classes" $(find src "$t/gen" -name '*.java')
 "$bt/d8" --release --min-api 26 --lib "$jar" --output "$t/dex" $(find "$t/classes" -name '*.class')
 (cd "$t/dex" && zip -q "$t/base.apk" classes.dex)
 "$bt/zipalign" -f 4 "$t/base.apk" "$t/alinhado.apk"

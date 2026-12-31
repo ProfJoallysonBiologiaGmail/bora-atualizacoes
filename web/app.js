@@ -29,7 +29,12 @@ async function buscarJson(url,limite=12000){const c=new AbortController(),t=setT
 let missoes=[],eu=null;
 try{missoes=JSON.parse(localStorage.getItem('missoes'))||[]}catch{}
 function salvar(){try{localStorage.setItem('missoes',JSON.stringify(missoes))}catch{aviso('Não consegui salvar. Verifique o espaço livre do celular.')}
-  desenharLateral();desenharPinos()}
+  desenharLateral();desenharPinos();avisarAndroid()}
+// O Android mantém uma notificação fixa com as missões abertas (a partir do app 1.6).
+function avisarAndroid(){window.Bora?.missoes(JSON.stringify(missoes.filter(m=>!m.feita).sort(porData).map(({id,titulo,local,data,hora})=>({id,titulo,local:local===titulo?'':local,data,hora}))))}
+const porData=(a,b)=>((a.data||'9')+(a.hora||'99')).localeCompare((b.data||'9')+(b.hora||'99'));
+window.abrirPeloAviso=id=>{if(mirando||formAberto())return;fecharTela();filtro=null;desenharLateral();abrirMissao(id)};
+const formAberto=()=>!!$('#tela form');
 
 /* ---------- mapa ---------- */
 let visao;try{visao=JSON.parse(localStorage.getItem('visao'))}catch{}
@@ -149,8 +154,7 @@ function linhaNovoItem(id,aoGuardar){const c=el('input.campo',{id,maxLength:120,
 /* ---------- telas ---------- */
 function abrirTela(titulo,...conteudo){const t=$('#tela');$('#aviso').hidden=true;t.replaceChildren(el('div.topo',{},el('div',{},el('h2',{},titulo)),el('button.fechar',{rotulo:'Fechar',onclick:fecharTela},icone('fechar'))),...conteudo);t.hidden=false;t.scrollTop=0}
 function fecharTela(){$('#tela').hidden=true;$('#tela').replaceChildren()}
-function abrirDiario(){fecharFolha();const ordem=(a,b)=>((a.data||'9')+(a.hora||'99')).localeCompare((b.data||'9')+(b.hora||'99'));
-  const abertas=missoes.filter(m=>!m.feita).sort(ordem),feitas=missoes.filter(m=>m.feita).sort((a,b)=>(b.feitaEm||0)-(a.feitaEm||0));
+function abrirDiario(){fecharFolha();  const abertas=missoes.filter(m=>!m.feita).sort(porData),feitas=missoes.filter(m=>m.feita).sort((a,b)=>(b.feitaEm||0)-(a.feitaEm||0));
   const grupos=[['Para hoje',abertas.filter(m=>m.data&&m.data<=dia())],['Próximas',abertas.filter(m=>m.data>dia())],['Sem data',abertas.filter(m=>!m.data)],['Cumpridas',feitas]];
   const cartao=m=>{const n=m.itens.length,ok=m.itens.filter(i=>i.ok).length;
     return el('button.cartao'+(m.feita?'.feita':''),{onclick:()=>{fecharTela();filtro=null;desenharLateral();abrirMissao(m.id)}},el('span.selo',{},icone(m.feita?'certo':m.tipo)),
@@ -209,7 +213,7 @@ let versao='';fetch('pacote.json').then(r=>r.json()).then(p=>versao=p.versao).ca
 window.versaoNova=n=>{const f=$('#novidade');const agora=()=>{if(n.novo)location.reload();else{f.hidden=true;window.open(n.apk,'_blank')}};
   f.replaceChildren(el('p',{},n.novo?`Versão ${n.versao} pronta`:'Há um instalador novo do Bora!'),el('button.primario',{onclick:agora},n.novo?'Atualizar':'Baixar'),el('button.fechar',{rotulo:'Depois',onclick:()=>f.hidden=true},icone('fechar')));f.hidden=false};
 
-document.title=NOME;desenharLateral();desenharPinos();
+document.title=NOME;desenharLateral();desenharPinos();avisarAndroid();
 if(!visao)seguir=true;
 ligarGps();
 if(!missoes.length)aviso('Toque no + para marcar sua primeira missão no mapa.');
