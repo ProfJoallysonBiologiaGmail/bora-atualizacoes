@@ -46,11 +46,11 @@ mapa.on('error',e=>{console.warn(e.error?.message);if(!avisouMapa&&!mapa.isSourc
 mapa.on('load',()=>{
   mapa.addSource('rota',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   const j={'line-cap':'round','line-join':'round'};
-  mapa.addLayer({id:'rota-borda',type:'line',source:'rota',layout:j,paint:{'line-color':'#7d0f42','line-width':11}},'predio');
-  mapa.addLayer({id:'rota-linha',type:'line',source:'rota',layout:j,paint:{'line-color':'#ff3f8e','line-width':7}},'predio');
+  mapa.addLayer({id:'rota-borda',type:'line',source:'rota',layout:j,paint:{'line-color':'#7d0f42','line-width':12}},'predio');
+  mapa.addLayer({id:'rota-linha',type:'line',source:'rota',layout:j,paint:{'line-color':'#ff3f8e','line-width':8}},'predio');
   mostrarLinha();desenharPinos();
 });
-mapa.on('click',()=>{if(!$('#resultados').hidden)$('#resultados').hidden=true;else if(!mirando)fecharFolha()});
+mapa.on('click',()=>{if(!$('#resultados').hidden)$('#resultados').hidden=true;else if(!mirando)largarMissao()});
 mapa.on('contextmenu',e=>{if(!mirando)abrirFormulario({lugar:[e.lngLat.lng,e.lngLat.lat]})});
 
 function balao(tipo,feita){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 46 56');
@@ -78,7 +78,7 @@ function desenharLateral(){const l=$('#lateral');const usados=Object.keys(TIPOS)
 function filtrar(t){filtro=t;desenharLateral();fecharFolha();enquadrar(visiveis().map(m=>m.lugar))}
 function enquadrar(pontos,topo=110,baixo=90){if(!pontos.length)return;const l=new maplibregl.LngLatBounds();pontos.forEach(p=>l.extend(p));
   const alt=mapa.getContainer().clientHeight;if(topo+baixo>alt-120)baixo=Math.max(40,alt-120-topo);
-  mapa.fitBounds(l,{padding:{top:topo,bottom:baixo,left:75,right:75},maxZoom:16.5,pitch:mapa.getPitch(),bearing:mapa.getBearing()})}
+  mapa.fitBounds(l,{padding:{top:topo,bottom:baixo,left:75,right:75},maxZoom:16.5,pitch:Math.min(45,mapa.getPitch()),bearing:mapa.getBearing()})}
 
 /* ---------- onde estou ---------- */
 let marcaEu=null,seguir=false,vigia=null;
@@ -95,8 +95,8 @@ function ligarGps(){if(vigia!=null)return;if(!navigator.geolocation){seguir=fals
       if(pediu)aviso(e.code===1?'Permita a localização para o app saber onde você está.':'Não encontrei sua localização. Ligue o GPS e tente de novo.')}},
   {enableHighAccuracy:true,maximumAge:5000,timeout:25000})}
 $('#bt-gps').onclick=()=>{if(eu)mapa.flyTo({center:eu,zoom:Math.max(15.5,mapa.getZoom())});else{seguir=true;aviso('Procurando sua localização…')}ligarGps()};
-const rotulo3d=()=>$('#bt-3d').textContent=mapa.getPitch()>5?'2D':'3D';
-$('#bt-3d').onclick=()=>mapa.easeTo({pitch:mapa.getPitch()>5?0:50,bearing:0});mapa.on('pitchend',rotulo3d);rotulo3d();
+const rotulo3d=()=>$('#bt-3d').textContent='Visualização '+(mapa.getPitch()>5?'2D':'3D');
+$('#bt-3d').onclick=()=>mapa.easeTo({pitch:mapa.getPitch()>5?0:58,bearing:0});mapa.on('pitchend',rotulo3d);rotulo3d();
 
 /* ---------- marcar o local com a mira ---------- */
 let mirando=false,rascunho=null,nomeBuscado=null;
@@ -159,17 +159,21 @@ function abrirDiario(){fecharFolha();  const abertas=missoes.filter(m=>!m.feita)
   const cartao=m=>{const n=m.itens.length,ok=m.itens.filter(i=>i.ok).length;
     return el('button.cartao'+(m.feita?'.feita':''),{onclick:()=>{fecharTela();filtro=null;desenharLateral();abrirMissao(m.id)}},el('span.selo',{},icone(m.feita?'certo':m.tipo)),
       el('div',{},el('b',{},m.titulo),el('small',{},[m.feita?'':quando(m),m.local===m.titulo?'':m.local,n?`${ok} de ${n} ${n>1?"itens":"item"}`:'',eu&&!m.feita?distancia(metros(eu,m.lugar)):''].filter(Boolean).join(' · '))))};
-  abrirTela('Registro de missões',...(missoes.length?grupos.filter(g=>g[1].length).flatMap(([t,l])=>[el('h3',{},t),...l.map(cartao)]):[el('p.vazio',{},'Nenhuma missão ainda. Toque no + do mapa para marcar a primeira.')]),versao&&el('p.versao',{},'Bora! '+versao+' · Lugares: Overture Maps e OpenStreetMap')||'')}
+  abrirTela('Registro de missões',...(missoes.length?grupos.filter(g=>g[1].length).flatMap(([t,l])=>[el('h3',{},t),...l.map(cartao)]):[el('p.vazio',{},'Nenhuma missão ainda. Toque no + do mapa para marcar a primeira.')]),versao&&el('p.versao',{},'Bora! '+versao+' · Lugares e prédios: Overture Maps, OpenStreetMap, Google Open Buildings e Microsoft. Alturas estimadas por satélite.')||'')}
 
-function fecharFolha(){if($('#folha').hidden)return;$('#folha').hidden=true;$('#controles').hidden=mirando;escolhida=null;desenharPinos()}
+// Ao abrir a missão o mapa chega perto e inclina; ao fechar, volta para onde estava (se a pessoa não mexeu no mapa).
+let antes=null;mapa.on('dragstart',()=>antes=null);
+function largarMissao(){const v=antes;fecharFolha();if(v)mapa.easeTo({...v,duration:900})}
+function fecharFolha(){antes=null;if($('#folha').hidden)return;$('#folha').hidden=true;$('#controles').hidden=mirando;escolhida=null;desenharPinos()}
 function abrirMissao(id,mover=true){const m=missoes.find(x=>x.id===id);if(!m)return;escolhida=id;desenharPinos();pintarFolha(m);
-  if(mover)mapa.easeTo({center:m.lugar,zoom:Math.max(15.5,mapa.getZoom()),offset:[0,-Math.round($('#folha').offsetHeight/2)+30]})}
+  if(!mover)return;antes||={center:mapa.getCenter(),zoom:mapa.getZoom(),pitch:mapa.getPitch(),bearing:mapa.getBearing()};
+  mapa.flyTo({center:m.lugar,zoom:Math.max(17.6,mapa.getZoom()),pitch:62,bearing:antes.bearing||-24,offset:[0,-Math.round($('#folha').offsetHeight/2)+50],duration:1800,maxDuration:3500})}
 function pintarFolha(m){const f=$('#folha'),rolagem=f.scrollTop,todos=m.itens.length&&m.itens.every(i=>i.ok);
   const itens=el('ul.itens',{},m.itens.map(it=>el('li'+(it.ok?'.ok':''),{},el('button.marca',{role:'checkbox','aria-checked':String(it.ok),onclick:()=>{it.ok=!it.ok;salvar();pintarFolha(m)}},el('span.caixa',{},it.ok&&icone('certo')),el('span.txt',{},it.t)))));
   const novo=linhaNovoItem('novo-item',t=>{m.itens.push({t,ok:false});salvar();pintarFolha(m);$('#novo-item').focus();f.scrollTop=1e6});
   f.replaceChildren(el('div.topo',{},el('span.selo',{},icone(m.tipo)),
       el('div',{},el('h2',{},m.titulo),m.local&&m.local!==m.titulo&&el('p',{},m.local),m.data&&el('p.quando',{},quando(m))),
-      el('button.fechar',{rotulo:'Editar missão',onclick:()=>abrirFormulario(m)},icone('editar')),el('button.fechar',{rotulo:'Fechar',onclick:fecharFolha},icone('fechar'))),
+      el('button.fechar',{rotulo:'Editar missão',onclick:()=>abrirFormulario(m)},icone('editar')),el('button.fechar',{rotulo:'Fechar',onclick:largarMissao},icone('fechar'))),
     m.nota&&el('p.nota',{},m.nota)||'',itens,m.feita?'':novo,
     el('div.acoes',{},m.feita?el('button.secundario',{onclick:()=>{m.feita=false;salvar();pintarFolha(m)}},'Reabrir missão'):
       el('div.linha',{},el('button'+(todos?'.secundario':'.primario'),{onclick:()=>tracarRota(m.id)},icone('rota'),'Traçar rota'),el('button'+(todos?'.primario':'.secundario'),{onclick:()=>cumprir(m)},icone('certo'),'Cumprir'))));
@@ -206,7 +210,7 @@ function pintarRota(){const b=$('#barra-rota');b.hidden=!rota||mirando;$('#busca
 /* ---------- botão voltar do Android: devolve true quando já tratou ---------- */
 window.voltar=()=>{if(!$('#resultados').hidden){$('#resultados').hidden=true;return true}
   if(!$('#tela').hidden){fecharTela();return true}if(mirando){$('#mira-cancelar').click();return true}
-  if(!$('#folha').hidden){fecharFolha();return true}if(rota){encerrarRota();return true}if(filtro){filtrar(null);return true}return false};
+  if(!$('#folha').hidden){largarMissao();return true}if(rota){encerrarRota();return true}if(filtro){filtrar(null);return true}return false};
 
 /* ---------- versão nova: o Android chama quando já baixou ou quando há instalador mais novo ---------- */
 let versao='';fetch('pacote.json').then(r=>r.json()).then(p=>versao=p.versao).catch(()=>{});

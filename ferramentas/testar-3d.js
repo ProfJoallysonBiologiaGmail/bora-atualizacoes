@@ -1,0 +1,27 @@
+// Aproximação em 3D ao tocar na missão. Uso: node ferramentas/testar-3d.js [pasta-das-capturas] [pasta-de-prédios]
+const {chromium}=require('playwright-core'),http=require('http'),fs=require('fs'),path=require('path');
+const raiz=path.join(__dirname,'../web'),publicado=path.join(__dirname,'../publicado'),pasta=process.argv[2],predios=process.argv[3]||path.join(publicado,'predios');
+const tipos={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json',woff2:'font/woff2'};
+const srv=http.createServer((q,r)=>{const f=path.join(raiz,path.normalize(q.url.split('?')[0]));fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':tipos[f.split('.').pop()]||'text/plain'});r.end(d)})}).listen(8128);
+const ok=(b,n)=>{console.log((b?'ok ':'FALHOU ')+n);if(!b)process.exitCode=1};
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],proxy:process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY,bypass:'localhost'}:undefined});
+ const c=await b.newContext({viewport:{width:412,height:860},deviceScaleFactor:pasta?2:1,isMobile:true,hasTouch:true,locale:'pt-BR',timezoneId:'America/Fortaleza',geolocation:{longitude:-35.4895,latitude:-6.8532},permissions:['geolocation']});
+ const p=await c.newPage();p.setDefaultTimeout(20000);p.on('pageerror',e=>ok(false,'erro na página: '+e.message));p.on('console',m=>['error','warning'].includes(m.type())&&console.log('  console:',m.text().slice(0,200)));
+ const h={'access-control-allow-origin':'*'};let pedidos=0;
+ await c.route('**/publicado/predios/**',r=>{pedidos++;const f=path.join(predios,new URL(r.request().url()).pathname.split('/predios/')[1]);fs.existsSync(f)?r.fulfill({path:f,contentType:'application/octet-stream',headers:h}):r.fulfill({status:404,headers:h})});
+ const m=(id,titulo,tipo,lugar,itens=[])=>({id,titulo,tipo,local:'',lugar,data:'',hora:'',nota:'',itens:itens.map(([t,ok])=>({t,ok})),feita:false});
+ await c.addInitScript(l=>{if(!localStorage.missoes)localStorage.missoes=JSON.stringify(l)},[m('a','Master Carnes','compras',[-35.49284,-6.85107],[['Picanha',true],['Carvão'],['Linguiça toscana']]),m('b','Corrigir as provas','escola',[-35.4869,-6.8557]),m('c','Farmácia','saude',[-35.4951,-6.8565])]);
+ const parado=()=>p.evaluate(()=>new Promise(r=>{const t=setTimeout(r,25000);(mapa.loaded()&&!mapa.isMoving())?r():mapa.once('idle',()=>{clearTimeout(t);r()})}));
+ const foto=n=>pasta&&p.screenshot({path:path.join(pasta,n+'.png')});
+ await p.goto('http://localhost:8128/index.html');await p.waitForFunction(()=>eu&&mapa.getLayer('predio-real'));await p.evaluate(()=>mapa.jumpTo({center:[-35.4905,-6.8535],zoom:15.4,pitch:45,bearing:0}));await parado();await foto('1-mapa');
+ const camera=()=>p.evaluate(()=>({z:mapa.getZoom(),p:mapa.getPitch(),c:mapa.getCenter().toArray()}));const a=await camera();
+ await p.getByRole('button',{name:'Missão: Master Carnes'}).click();await p.waitForFunction(()=>!mapa.isMoving()&&mapa.getPitch()>55);await parado();await foto('2-missao');
+ const d=await camera();ok(d.z>=17.5&&d.p>=60,'tocar na missão aproxima e inclina ('+d.z.toFixed(1)+', '+d.p+'°)');
+ const v=await p.evaluate(()=>{const l=mapa.queryRenderedFeatures({layers:['predio-real']}).map(f=>f.properties.h);return {n:l.length,alt:[...new Set(l)].length,osm:mapa.queryRenderedFeatures({layers:['predio']}).length}});
+ ok(v.n>20&&v.alt>1,`prédios elevados em volta (${v.n}, ${v.alt} alturas)`);ok(v.osm===0,'sem prédio repetido do OpenStreetMap');
+ ok(await p.evaluate(()=>{const e=$('.pino.escolhido').getBoundingClientRect(),f=$('#folha').getBoundingClientRect();return e.top>70&&e.bottom+25<f.top}),'balão visível acima do cartão');
+ await p.getByRole('button',{name:'Fechar'}).click();await p.waitForFunction(()=>!mapa.isMoving());const e=await camera();ok(Math.abs(e.z-a.z)<.1&&Math.abs(e.p-a.p)<1&&Math.abs(e.c[0]-a.c[0])<1e-4,'fechar volta para onde estava');
+ await p.locator('#bt-3d').click();await p.waitForFunction(()=>mapa.getPitch()===0);ok((await p.locator('#bt-3d').innerText()).match(/3d/i),'botão passa a oferecer 3D');await parado();await foto('3-2d');
+ const n=pedidos;await p.reload();await p.waitForFunction(()=>window.mapa!==0&&mapa.getLayer('predio-real'));await p.evaluate(()=>mapa.jumpTo({center:[-35.49284,-6.85107],zoom:16.5}));await parado();ok(pedidos===n&&n>0,'prédios já vistos vêm da memória do celular');
+ await p.evaluate(()=>mapa.jumpTo({center:[-35.2094,-5.7945],zoom:16,pitch:50}));await parado();ok(await p.evaluate(()=>mapa.queryRenderedFeatures({layers:['predio']}).length>0),'fora da área, usa os prédios do OpenStreetMap');
+ await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});

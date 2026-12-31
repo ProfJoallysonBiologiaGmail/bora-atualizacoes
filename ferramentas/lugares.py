@@ -3,7 +3,7 @@
 Uso: pip install pyarrow && python3 ferramentas/lugares.py 2026-12-16.0 publicado/lugares
 Cobre a Paraíba e partes vizinhas de RN, PE e CE. Para ampliar, mude AREA.
 """
-import concurrent.futures as cf, io, json, math, os, re, shutil, sys, time, urllib.request
+import concurrent.futures as cf, http.client, io, json, math, os, re, shutil, sys, time, urllib.request
 from collections import defaultdict
 import pyarrow as pa, pyarrow.compute as pc, pyarrow.parquet as pq
 
@@ -36,7 +36,7 @@ class Remoto(io.RawIOBase):
                 d = urllib.request.urlopen(r, timeout=60).read()
                 self.p += len(d)
                 return d
-            except OSError:
+            except (OSError, http.client.HTTPException):
                 if t == 4:
                     raise
                 time.sleep(1 + t)
