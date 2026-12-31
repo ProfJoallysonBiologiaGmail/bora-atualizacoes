@@ -127,7 +127,7 @@ function abrirFormulario(base){fecharFolha();const m={titulo:'',tipo:'compras',l
   const rotItens=el('label',{htmlFor:'f-item'}),tipos=el('div.tipos'),lista=el('ul.itens');
   const pintarTipos=()=>{tipos.replaceChildren(...Object.entries(TIPOS).map(([t,n])=>el('button'+(m.tipo===t?'.ativo':''),{type:'button','aria-pressed':String(m.tipo===t),onclick:()=>{m.tipo=t;pintarTipos()}},icone(t),n)));
     rotItens.textContent=LISTA_DO_TIPO[m.tipo]||'Objetivos da missão'};
-  const pintarItens=()=>lista.replaceChildren(...m.itens.map((it,i)=>el('li',{},el('span.marca',{},it.t),el('button.tirar',{type:'button',rotulo:'Tirar '+it.t,onclick:()=>{m.itens.splice(i,1);pintarItens()}},icone('fechar')))));
+  const pintarItens=()=>lista.replaceChildren(...m.itens.map((it,i)=>el('li',{},el('span.marca',{},el('span.txt',{},it.t)),el('button.tirar',{type:'button',rotulo:'Tirar '+it.t,onclick:()=>{m.itens.splice(i,1);pintarItens()}},icone('fechar')))));
   const novo=linhaNovoItem('f-item',t=>{m.itens.push({t,ok:false});pintarItens()});
   const ler=()=>Object.assign(m,{titulo:titulo.value.trim(),local:local.value.trim(),data:data.value,hora:data.value?hora.value:'',nota:nota.value.trim()});
   pintarTipos();pintarItens();
