@@ -61,7 +61,7 @@ public class Principal extends Activity {
         s.setSupportMultipleWindows(false);
         s.setAllowFileAccess(false);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " BoraMissoes/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " BoraMissoes/1.5");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
