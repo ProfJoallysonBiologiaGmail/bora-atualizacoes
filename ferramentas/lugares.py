@@ -66,8 +66,16 @@ def limpo(s, n):
     return re.sub(r"\s+", " ", s or "").strip()[:n]
 
 
+def incluir_extras(celulas):
+    """Lugares que faltam na base aberta. Ao mudar esse arquivo sem trocar a versão, some um sufixo a ela (2026-12-16.0-2)."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lugares-extras.json"), encoding="utf-8") as f:
+        for e in json.load(f):
+            celulas[math.floor(e["lon"] / LADO), math.floor(e["lat"] / LADO)].append(
+                (e["nome"], e["rua"], e["cidade"], round(e["lon"] * 1e5), round(e["lat"] * 1e5), 0))
+
+
 def main(versao, saida):
-    pref = f"release/{versao}/theme=places/type=place/"
+    pref = f"release/{'-'.join(versao.split('-')[:3])}/theme=places/type=place/"
     xml = urllib.request.urlopen(f"{BASE}?list-type=2&prefix={pref}").read().decode()
     arquivos = [(k, int(n)) for k, n in re.findall(r"<Key>([^<]+)</Key>.*?<Size>(\d+)</Size>", xml)]
     with cf.ThreadPoolExecutor(8) as ex:
@@ -85,6 +93,7 @@ def main(versao, saida):
         vistos.add(igual)
         celulas[math.floor(x / LADO), math.floor(y / LADO)].append(
             (nome, limpo(e.get("freeform"), 80), limpo(e.get("locality"), 40), round(x * 1e5), round(y * 1e5), int(l["confidence"] < 0.5)))
+    incluir_extras(celulas)
     shutil.rmtree(saida, ignore_errors=True)
     os.makedirs(saida)
     for (i, j), ls in celulas.items():
