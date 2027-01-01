@@ -39,7 +39,8 @@ h2{font:600 29px/1.05 Barlow,sans-serif;text-transform:uppercase;letter-spacing:
 .pino{width:41px;height:50px;cursor:pointer}
 .pino svg{width:41px;height:50px;overflow:visible}
 .pino.feita{opacity:.75}
-.pino.escolhido{z-index:2}
+.pino{z-index:1}.pino.escolhido{z-index:2}
+.pino{pointer-events:none!important}.pino .corpo{pointer-events:auto;transition:transform .15s}
 .pino .anel{position:absolute;left:-14px;top:-15px;width:69px;height:69px}
 .pino .metros{position:absolute;top:57px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 21px/1 Barlow,sans-serif;color:#fff;-webkit-text-stroke:4px #16060d;paint-order:stroke fill}
 .eu{width:34px;height:34px}

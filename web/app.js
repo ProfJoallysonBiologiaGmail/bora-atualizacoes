@@ -51,17 +51,25 @@ function desenharPinos(){if(mapa.getLayer('nome-lugar')){const l=visiveis().map(
     mapa.setFilter('nome-lugar',l.length?['all',FILTRO_LUGARES,['>',['distance',{type:'MultiPoint',coordinates:l}],45]]:FILTRO_LUGARES)}
   pinos.splice(0).forEach(p=>p.remove());
   for(const m of visiveis()){const e=el('div.pino'+(m.feita?'.feita':'')+(m.id===escolhida?'.escolhido':''),{role:'button',tabIndex:0,rotulo:'Missão: '+m.titulo,
-      onclick:ev=>{ev.stopPropagation();if(!mirando)abrirMissao(m.id)}},balao(m.tipo,m.feita),m.id===escolhida&&[anel(),el('span.metros',{},textoMetros(m))]);
-    pinos.push(new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat(m.lugar).addTo(mapa))}}
+      onclick:ev=>{ev.stopPropagation();if(!mirando)abrirMissao(m.id)}},el('div.corpo',{},balao(m.tipo,m.feita),m.id===escolhida&&[anel(),el('span.metros',{},textoMetros(m))]));
+    const p=new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat(m.lugar).addTo(mapa);p.missao=m;p.corpo=e.firstChild;pinos.push(p)}
+  separarPinos()}
+// Com o mapa longe, balões vizinhos cairiam um em cima do outro: cada um vai para a vaga livre mais próxima do seu lugar.
+const VAGAS=[];for(let y=0;y<6;y++)for(let x=-6;x<=6;x++)VAGAS.push([x*40,-y*50]);VAGAS.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+function separarPinos(){const ocupado=[],ordem=p=>p.missao.id===escolhida?0:1;
+  for(const p of [...pinos].sort((a,b)=>ordem(a)-ordem(b)||porData(a.missao,b.missao))){const c=mapa.project(p.getLngLat());
+    const [x,y]=VAGAS.find(([x,y])=>!ocupado.some(o=>Math.abs(o[0]-c.x-x)<38&&Math.abs(o[1]-c.y-y)<48))||[0,0];
+    ocupado.push([c.x+x,c.y+y]);p.corpo.style.transform=x||y?`translate(${x}px,${y}px)`:''}}
+mapa.on('move',separarPinos);
 function desenharLateral(){const l=$('#lateral');const usados=Object.keys(TIPOS).filter(t=>missoes.some(m=>!m.feita&&m.tipo===t));
   if(filtro&&!usados.includes(filtro))filtro=null;
   const b=(ic,rot,ativo,fn,h)=>el('button'+(ativo?'.ativo':'')+(h?'.hoje':''),{rotulo:rot,onclick:fn},icone(ic));
   l.replaceChildren(b('diario','Registro de missões',false,abrirDiario),b('mapa','Todas as missões',!filtro,()=>filtrar(null)),
     ...usados.map(t=>b(t,TIPOS[t],filtro===t,()=>filtrar(t),missoes.some(m=>!m.feita&&m.tipo===t&&m.data&&m.data<=dia()))))}
-function filtrar(t){filtro=t;desenharLateral();fecharFolha();enquadrar(visiveis().map(m=>m.lugar))}
+function filtrar(t){filtro=t;desenharLateral();fecharFolha();desenharPinos();enquadrar(visiveis().map(m=>m.lugar))}
 function enquadrar(pontos,topo=110,baixo=90){if(!pontos.length)return;const l=new maplibregl.LngLatBounds();pontos.forEach(p=>l.extend(p));
   const alt=mapa.getContainer().clientHeight;if(topo+baixo>alt-120)baixo=Math.max(40,alt-120-topo);
-  mapa.fitBounds(l,{padding:{top:topo,bottom:baixo,left:75,right:75},maxZoom:16.5,pitch:Math.min(45,mapa.getPitch()),bearing:mapa.getBearing()})}
+  mapa.fitBounds(l,{padding:{top:topo,bottom:baixo,left:105,right:75},maxZoom:16.5,pitch:Math.min(45,mapa.getPitch()),bearing:mapa.getBearing()})}
 
 /* ---------- onde estou ---------- */
 let marcaEu=null,seguir=false,vigia=null;

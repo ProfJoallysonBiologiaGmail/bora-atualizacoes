@@ -9,4 +9,4 @@ App Android de missões no mapa. `web/` é o app (sem framework); `android/` é 
 - Quem instala pela Play Store não recebe o aviso de instalador novo por fora dela; os pacotes de `web/` continuam chegando.
 - Publicar: suba o número em `web/pacote.json` e rode `CHAVE=… SENHA=… VERSAO_APK=4 APP_MINIMO=2 ferramentas/publicar.sh publicado`. O app confere ao abrir (no máximo uma vez por hora), aceita só pacote assinado com a chave do APK e volta à versão embutida se o pacote não abrir. Se `android/` mudar, gere também `publicado/bora.apk` e suba `VERSAO_APK`.
 - A chave de assinatura nunca entra neste repositório.
-- Testes: `npm i` e `node ferramentas/testar.js pasta`, `node ferramentas/testar-busca-edicao.js`, `node ferramentas/testar-nova-missao.js`, `node ferramentas/testar-3d.js`, `node ferramentas/testar-carro.js`.
+- Testes: `npm i` e `node ferramentas/testar.js pasta`, `node ferramentas/testar-busca-edicao.js`, `node ferramentas/testar-nova-missao.js`, `node ferramentas/testar-3d.js`, `node ferramentas/testar-carro.js`, `node ferramentas/testar-pinos.js`.
