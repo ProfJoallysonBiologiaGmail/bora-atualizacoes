@@ -4,15 +4,20 @@ const LUGARES='https://raw.githubusercontent.com/ProfJoallysonBiologiaGmail/bora
 const LADO=.25; // graus; igual ao de ferramentas/lugares.py
 const simples=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 
-let indice=null;const celulas=new Map();
-// Fica guardado no celular, para buscar sem internet; a cópia antiga sai quando a base muda de versão.
-async function guardado(arquivo,versao){const nome='lugares-'+versao,url=LUGARES+arquivo+'?v='+versao;let c=null;
-  try{c=await caches.open(nome);const r=await c.match(url);if(r)return await r.json()}catch{}
-  const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);
-  try{if(c)await c.put(url,r.clone());for(const k of await caches.keys())if(k.startsWith('lugares-')&&k!==nome)await caches.delete(k)}catch{}
-  return r.json()}
-function lerIndice(){return indice||=buscarJson(LUGARES+'indice.json').then(i=>{try{localStorage.setItem('indice-lugares',JSON.stringify(i))}catch{}return i})
-  .catch(e=>{indice=null;const i=localStorage.getItem('indice-lugares');if(i)return JSON.parse(i);throw e})}
+let indice=null,versaoLida=null,lidoEm=0;const celulas=new Map();
+// Fica guardado no celular, para buscar sem internet. A cópia antiga só sai quando a nova chega; sem a nova, a antiga serve.
+async function guardado(arquivo,versao){const url=LUGARES+arquivo+'?v='+versao;let c=null,antigos=[];
+  try{c=await caches.open('lugares-'+versao);const r=await c.match(url);if(r)return await r.json()}catch{}
+  try{for(const k of await caches.keys())if(k.startsWith('lugares-')&&k!=='lugares-'+versao){const a=await caches.open(k),r=await a.match(LUGARES+arquivo,{ignoreSearch:true});if(r)antigos.push([a,r])}}catch{}
+  try{const r=await fetch(url,{signal:AbortSignal.timeout(antigos.length?8000:30000)});if(!r.ok)throw Error('HTTP '+r.status);const copia=r.clone(),d=await r.json();
+    try{if(c)await c.put(url,copia);for(const [a] of antigos)await a.delete(LUGARES+arquivo,{ignoreSearch:true})}catch{}
+    return d}
+  catch(e){if(!antigos.length)throw e;celulas.delete(arquivo.replace('.json',''));return antigos[0][1].json()}}
+// O app pode passar dias aberto: a cada 5 minutos de uso a busca confere se a base mudou.
+function lerIndice(){if(indice&&Date.now()-lidoEm<300000)return indice;lidoEm=Date.now();
+  return indice=buscarJson(LUGARES+'indice.json').then(i=>{try{localStorage.setItem('indice-lugares',JSON.stringify(i))}catch{}return i})
+  .catch(e=>{indice=null;const i=localStorage.getItem('indice-lugares');if(i)return JSON.parse(i);throw e})
+  .then(i=>{if(versaoLida!==i.versao){celulas.clear();versaoLida=i.versao}return i})}
 // Carrega os arquivos em volta do ponto. raio em graus: 0,25 é cerca de 28 km.
 async function lugaresPerto([x,y],raio){const i=await lerIndice(),ha=new Set(i.celulas),pedidos=[];
   for(let a=Math.floor((x-raio)/LADO);a<=Math.floor((x+raio)/LADO);a++)for(let b=Math.floor((y-raio)/LADO);b<=Math.floor((y+raio)/LADO);b++){
@@ -68,8 +73,8 @@ campo.oninput=()=>{clearTimeout(relogioBusca);$('#limpar-busca').hidden=!campo.v
   if(simples(q).length<2){pedidoBusca++;$('#resultados').hidden=true;return}buscar(q)};
 campo.onkeydown=e=>{if(e.key==='Enter'){const q=campo.value.trim();if(simples(q).length>1)buscar(q,true);campo.blur()}};
 $('#limpar-busca').onclick=()=>{campo.value='';campo.oninput()};
-// Mede a partir da pessoa; se ela levou o mapa para longe (mais de 30 km), a partir do mapa.
-function pontoDaBusca(){const c=mapa.getCenter(),m=[c.lng,c.lat];return eu&&metros(eu,m)<30000?eu:m}
+// Mede a partir da pessoa; se ela levou o mapa para longe (mais de 25 km), a partir do mapa.
+function pontoDaBusca(){const c=mapa.getCenter(),m=[c.lng,c.lat];return eu&&metros(eu,m)<25000?eu:m}
 async function buscar(q,completa){clearTimeout(relogioBusca);const n=++pedidoBusca,r=$('#resultados'),de=pontoDaBusca();
   let perto=[],osm=[],faltam=2,falhas=0;
   const escolher=l=>{r.hidden=true;campo.blur();campo.value='';$('#limpar-busca').hidden=true;pedidoBusca++;mirar(l.lugar,l.nome)};
