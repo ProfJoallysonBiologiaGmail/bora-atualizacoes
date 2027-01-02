@@ -132,3 +132,19 @@ form{margin-bottom:-16px}
 #resultados .achado{display:flex;align-items:center;gap:14px}
 .achado>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
 .longe{flex:none;display:flex;flex-direction:column;align-items:center;width:58px;color:var(--fraco);font-size:14px;white-space:nowrap}
+.mes{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#tela .mes h3{margin:0;font-size:25px}
+.mes button{display:grid;place-items:center;width:50px;height:50px;background:var(--noite2);border-radius:3px}
+.grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.grade>span{text-align:center;font-size:13px;color:var(--fraco);padding:4px 0}
+.grade button{display:flex;flex-direction:column;align-items:center;gap:3px;height:66px;padding:5px 0 0;background:var(--noite2);border-radius:3px;border:2px solid transparent}
+.grade b{font:600 19px/1 Barlow,sans-serif}
+.grade .hoje{border-color:var(--ouro)}.grade .hoje b{color:var(--ouro)}
+.grade .ativo{background:#fff}.grade .ativo b{color:var(--noite)}
+.grade div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1px;width:34px}
+.grade .selo{display:grid;place-items:center;width:15px;height:15px;border-radius:2px;background:var(--rosa);color:#16060d}
+.grade .selo.feita{background:var(--rosa-claro)}
+.grade .selo svg{width:12px;height:12px}
+.grade small{width:15px;text-align:center;font-size:11px;line-height:1;color:var(--texto)}.grade .ativo small{color:var(--noite)}
+.nada{padding:8px 0;color:var(--fraco)}
+.do-dia .secundario{width:100%;margin-top:14px}

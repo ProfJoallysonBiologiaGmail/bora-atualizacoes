@@ -64,7 +64,7 @@ mapa.on('move',separarPinos);
 function desenharLateral(){const l=$('#lateral');const usados=Object.keys(TIPOS).filter(t=>missoes.some(m=>!m.feita&&m.tipo===t));
   if(filtro&&!usados.includes(filtro))filtro=null;
   const b=(ic,rot,ativo,fn,h)=>el('button'+(ativo?'.ativo':'')+(h?'.hoje':''),{rotulo:rot,onclick:fn},icone(ic));
-  l.replaceChildren(b('diario','Registro de missões',false,abrirDiario),b('mapa','Todas as missões',!filtro,()=>filtrar(null)),
+  l.replaceChildren(b('diario','Registro de missões',false,abrirDiario),b('mapa','Todas as missões',!filtro,()=>filtrar(null)),b('calendario','Calendário',false,()=>abrirCalendario()),
     ...usados.map(t=>b(t,TIPOS[t],filtro===t,()=>filtrar(t),missoes.some(m=>!m.feita&&m.tipo===t&&m.data&&m.data<=dia()))))}
 function filtrar(t){filtro=t;desenharLateral();fecharFolha();desenharPinos();enquadrar(visiveis().map(m=>m.lugar))}
 function enquadrar(pontos,topo=110,baixo=90){if(!pontos.length)return;const l=new maplibregl.LngLatBounds();pontos.forEach(p=>l.extend(p));
@@ -89,12 +89,12 @@ $('#bt-3d').onclick=()=>mapa.easeTo({pitch:mapa.getPitch()>5?0:58,bearing:0});ma
 
 /* ---------- marcar o local com a mira ---------- */
 let mirando=false,rascunho=null,nomeBuscado=null;
-function mirar(centro,nome,base){fecharFolha();fecharTela();mirando=true;rascunho=base||null;nomeBuscado=nome?{nome,centro}:null;
+function mirar(centro,nome,base){fecharFolha();fecharTela();rascunho=base||(mirando?rascunho:null);mirando=true;nomeBuscado=nome?{nome,centro}:null;
   $('#mira').hidden=false;$('#controles').hidden=true;$('#lateral').hidden=true;$('#barra-rota').hidden=true;$('#busca').hidden=false;
   if(centro)mapa.jumpTo({center:centro,zoom:Math.max(16.5,mapa.getZoom()),pitch:0});else mapa.easeTo({pitch:0,duration:300})}
 function sairMira(){mirando=false;$('#mira').hidden=true;$('#controles').hidden=false;$('#lateral').hidden=false;pintarRota()}
 $('#bt-nova').onclick=()=>mirar();
-$('#mira-cancelar').onclick=()=>{const r=rascunho;sairMira();if(r)abrirFormulario(r)};
+$('#mira-cancelar').onclick=()=>{const r=rascunho;sairMira();if(r?.lugar)abrirFormulario(r);else if(r?.data)abrirCalendario(r.data)};
 $('#mira-ok').onclick=()=>{const c=mapa.getCenter(),lugar=[c.lng,c.lat],r=rascunho||{},achado=nomeBuscado&&metros(nomeBuscado.centro,lugar)<150?nomeBuscado.nome:'';
   // Ao mudar o ponto de uma missão ainda não salva, o nome sugerido antes não vale mais.
   const mudou=!r.id&&r.lugar&&(achado||metros(r.lugar,lugar)>30),sugerido=mudou&&r.titulo===r.local;
@@ -143,12 +143,31 @@ function linhaNovoItem(id,aoGuardar){const c=el('input.campo',{id,maxLength:120,
 /* ---------- telas ---------- */
 function abrirTela(titulo,...conteudo){const t=$('#tela');$('#aviso').hidden=true;t.replaceChildren(el('div.topo',{},el('div',{},el('h2',{},titulo)),el('button.fechar',{rotulo:'Fechar',onclick:fecharTela},icone('fechar'))),...conteudo);t.hidden=false;t.scrollTop=0}
 function fecharTela(){$('#tela').hidden=true;$('#tela').replaceChildren()}
-function abrirDiario(){fecharFolha();  const abertas=missoes.filter(m=>!m.feita).sort(porData),feitas=missoes.filter(m=>m.feita).sort((a,b)=>(b.feitaEm||0)-(a.feitaEm||0));
+function cartao(m){const n=m.itens.length,ok=m.itens.filter(i=>i.ok).length;
+  return el('button.cartao'+(m.feita?'.feita':''),{onclick:()=>{fecharTela();filtro=null;desenharLateral();abrirMissao(m.id)}},el('span.selo',{},icone(m.feita?'certo':m.tipo)),
+    el('div',{},el('b',{},m.titulo),el('small',{},[m.feita?'':quando(m),m.local===m.titulo?'':m.local,n?`${ok} de ${n} ${n>1?"itens":"item"}`:'',eu&&!m.feita?distancia(metros(eu,m.lugar)):''].filter(Boolean).join(' · '))))}
+function abrirDiario(){fecharFolha();const abertas=missoes.filter(m=>!m.feita).sort(porData),feitas=missoes.filter(m=>m.feita).sort((a,b)=>(b.feitaEm||0)-(a.feitaEm||0));
   const grupos=[['Para hoje',abertas.filter(m=>m.data&&m.data<=dia())],['Próximas',abertas.filter(m=>m.data>dia())],['Sem data',abertas.filter(m=>!m.data)],['Cumpridas',feitas]];
-  const cartao=m=>{const n=m.itens.length,ok=m.itens.filter(i=>i.ok).length;
-    return el('button.cartao'+(m.feita?'.feita':''),{onclick:()=>{fecharTela();filtro=null;desenharLateral();abrirMissao(m.id)}},el('span.selo',{},icone(m.feita?'certo':m.tipo)),
-      el('div',{},el('b',{},m.titulo),el('small',{},[m.feita?'':quando(m),m.local===m.titulo?'':m.local,n?`${ok} de ${n} ${n>1?"itens":"item"}`:'',eu&&!m.feita?distancia(metros(eu,m.lugar)):''].filter(Boolean).join(' · '))))};
   abrirTela('Registro de missões',...(missoes.length?grupos.filter(g=>g[1].length).flatMap(([t,l])=>[el('h3',{},t),...l.map(cartao)]):[el('p.vazio',{},'Nenhuma missão ainda. Toque no + do mapa para marcar a primeira.')]),versao&&el('p.versao',{},'Bora! '+versao+' · Lugares e prédios: Overture Maps, OpenStreetMap, Google Open Buildings e Microsoft. Alturas estimadas por satélite.')||'')}
+
+/* ---------- calendário: o mês com os ícones das missões em cada dia; embaixo, as missões do dia tocado ---------- */
+function abrirCalendario(escolhido=dia()){fecharFolha();let [ano,mes]=escolhido.split('-').map(Number);
+  const nome=el('h3',{'aria-live':'polite'}),grade=el('div.grade'),lista=el('div.do-dia');
+  const porExtenso=(d,o)=>{const t=new Date(d+'T12:00').toLocaleDateString('pt-BR',o);return t[0].toUpperCase()+t.slice(1)};
+  const doDia=d=>missoes.filter(m=>m.data===d).sort((a,b)=>!!a.feita-!!b.feita||porData(a,b));
+  const mudar=n=>{const d=new Date(ano,mes-1+n,1);ano=d.getFullYear();mes=d.getMonth()+1;const h=dia();escolhido=h.startsWith(dia(d).slice(0,7))?h:dia(d);pintar()};
+  const pintar=()=>{const hoje=dia(),sem=missoes.filter(m=>!m.feita&&!m.data),l=doDia(escolhido);
+    nome.textContent=porExtenso(dia(new Date(ano,mes-1,1)),{month:'long',year:'numeric'});
+    grade.replaceChildren(...['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(x=>el('span',{'aria-hidden':'true'},x)),...Array.from({length:new Date(ano,mes-1,1).getDay()},()=>el('i')),
+      ...Array.from({length:new Date(ano,mes,0).getDate()},(_,i)=>{const d=dia(new Date(ano,mes-1,i+1)),t=doDia(d),cabem=t.length>4?3:4;
+        return el('button'+(d===hoje?'.hoje':'')+(d===escolhido?'.ativo':''),{'aria-pressed':String(d===escolhido),rotulo:porExtenso(d,{day:'numeric',month:'long'})+(d===hoje?', hoje':'')+(t.length?`, ${t.length} ${t.length>1?'missões':'missão'}`:''),onclick:()=>{escolhido=d;pintar()}},
+          el('b',{},String(i+1)),el('div',{},t.slice(0,cabem).map(m=>el('span.selo'+(m.feita?'.feita':''),{},icone(m.feita?'certo':m.tipo))),t.length>cabem&&el('small',{},'+'+(t.length-cabem))))}));
+    lista.replaceChildren(el('h3',{},(escolhido===hoje?'Hoje, ':'')+(escolhido===hoje?new Date(escolhido+'T12:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long'}):porExtenso(escolhido,{weekday:'long',day:'numeric',month:'long'}))),
+      ...(l.length?l.map(cartao):[el('p.nada',{},'Nenhuma missão neste dia.')]),
+      ...(escolhido>=hoje?[el('button.secundario',{onclick:()=>mirar(null,null,escolhido===hoje?{...proximaHora()}:{data:escolhido})},icone('mais'),'Nova missão neste dia')]:[]),
+      ...(sem.length?[el('h3',{},'Sem data'),...sem.map(cartao)]:[]))};
+  pintar();
+  abrirTela('Calendário',el('div.mes',{},el('button',{rotulo:'Mês anterior',onclick:()=>mudar(-1)},icone('antes')),nome,el('button',{rotulo:'Próximo mês',onclick:()=>mudar(1)},icone('depois'))),grade,lista)}
 
 // Ao abrir a missão o mapa chega perto e inclina; ao fechar, volta para onde estava (se a pessoa não mexeu no mapa).
 let antes=null;mapa.on('dragstart',()=>antes=null);
